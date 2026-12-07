@@ -3,7 +3,9 @@ local M = {}
 
 local q = vim.fn.shellescape
 
--- Each entry gets the file path (relative) and returns a shell command.
+-- Each entry gets the bare file name and returns a shell command; it runs in the
+-- file's own directory (so "./out" works however the file was opened, and a
+-- -DLOCAL freopen("input.txt") finds the file next to the source).
 local commands = {
     cpp = function(f)
         local out = f:gsub("%.%w+$", "")
@@ -26,8 +28,12 @@ function M.compile_and_run()
         return
     end
     vim.cmd("write")
+    -- Not expand("%"): that is absolute when the file was opened by a full path
+    -- or lies outside the working directory, and "./" .. "/home/..." broke.
+    local dir, name = vim.fn.expand("%:p:h"), vim.fn.expand("%:t")
     vim.cmd("rightbelow vsplit")
-    vim.cmd.terminal(cmd(vim.fn.expand("%")))
+    vim.cmd("enew")
+    vim.fn.jobstart(cmd(name), { term = true, cwd = dir })
     vim.cmd("startinsert")
 end
 
